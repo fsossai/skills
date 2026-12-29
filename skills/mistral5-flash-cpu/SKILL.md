@@ -25,7 +25,20 @@ The exact target is the supplied quantized model with the agreed tokenizer, prom
 2. Use [Hardware and measurement](references/measurement.md) to inventory the available cores and memory, measure a streaming ceiling and a read-only simulation of the model, and time resident greedy decode. A short step touches about **18.37 GB** of matrices. Compare measured step time with the time to read those bytes on this machine.
 3. Close a large gap to the read-only run using [Compressed kernels](references/kernels.md) and [Placement and scheduling](references/runtime.md). Start with Q8_0, local memory, persistent workers and the pre-mixer MoE shortcut. Profile the remaining slow phases. Near the ceiling, prioritize fewer weight reads per emitted token.
 4. Add batched prefill and [Lossless MTP verification](references/speculation.md). Prove fixed widths and rollback first, then tune depth, draft retrieval and optional branches. Revisit kernels and scheduling at the widths actually used. Retain fast greedy fallback.
-5. Consult [Failed experiments and diagnostics](references/traps.md) before broad sweeps. Rerun correctness checks on the final dispatch paths. Compare paired uninstrumented runs on held-out workloads. Report reproducible commands, hardware, oracle revision, numerical agreement, limitations, load and first-token time, greedy and verified decode rates, and evidence for the remaining bottleneck.
+5. Consult [Failed experiments and diagnostics](references/traps.md) before broad sweeps. Rerun correctness checks on the final dispatch paths and go through the checklist below. Compare paired uninstrumented runs on held-out workloads. Report reproducible commands, hardware, oracle revision, numerical agreement, limitations, load and first-token time, greedy and verified decode rates, and evidence for the remaining bottleneck.
+
+## Check before finishing
+
+These points are easy to miss in the references. Confirm each in the code or by measurement, and report any that does not hold.
+
+- Expert-up outputs stay in a worker-local tile until they are activated and quantized ([Placement and scheduling](references/runtime.md)).
+- One worker quantizes each short activation. Codes, scales and corrections written by different workers never share a cache line ([Placement and scheduling](references/runtime.md)).
+- With several memory domains, the rows of every large matrix, including each expert, are split across them and page locations were verified ([Placement and scheduling](references/runtime.md)).
+- Columns with exactly zero FFN-down inputs are skipped, or the cost of reading them was measured ([Compressed kernels](references/kernels.md)).
+- Each phase was compared with matched reads at width one and at the mean verification width ([Hardware and measurement](references/measurement.md)).
+- Batched oracle fixtures, if used, match single-position ones ([Oracle and regression tests](references/oracle.md)).
+- Every correctness gate, including the longest oracle comparison, was rerun on the final dispatch paths.
+- Speculation settings were checked on held-out prompts. Options not tried, such as tree verification, are reported as untried ([Lossless MTP verification](references/speculation.md)).
 
 ## Optional accuracy-for-speed trade-offs
 

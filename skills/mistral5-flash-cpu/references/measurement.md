@@ -42,6 +42,8 @@ The huge expert pool accounts for only about 13% of active reads. Start with the
 
 With 180 GB/s matched reads, 18.37 GB takes about 102 ms, or 9.8 greedy tokens/s under this traffic model. Compute `useful GB/s = logical GB per step / step seconds`. If within roughly 5–10% of matched reads, check bytes/token and speculation first. A 27% standalone IQ2 improvement once raised greedy throughput only 1.2% because the kernel touched about 1 GB and already overlapped dense work.
 
+**Repeat the comparison per phase at the verification width.** Once speculation works, take the mean number of target rows per pass. At that width compare each phase with matched reads of its distinct active weights and with its kernel timed alone on weights in memory. Greedy can sit near the ceiling and hide waste in wider passes. On one quad-socket Xeon greedy was within 10% of matched reads, yet at three positions expert up took 18 ms per core against about 6 ms for the reads and 8 ms for the kernel. Workers were writing outputs to large shared arrays. Keeping them in worker-local tiles, together with a faster kernel, cut the phase to 8 ms and the pass from 69 to 61 ms. Speculative decoding gained about 9% and greedy did not change. Either change alone saved only 2–3 ms, so test such fixes together as well as separately.
+
 | Observation | Next experiment |
 |---|---|
 | Matched reads lag streaming | Check page placement, active channels, tile lengths, queue contention and barrier time |

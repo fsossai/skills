@@ -43,6 +43,12 @@ Each 1,536-input row has six blocks. One block holds an FP16 scale and eight lit
 3. On x86 compare scalar 64-bit loads plus vector inserts to gathers. If BMI2 is fast, try PDEP into `0x7f7f7f7f`, compute parity per byte by XOR folds and expand sign masks in registers. Use safe unaligned loads that compile to direct loads. Check for temporary store-to-load forwarding stalls.
 4. Apply odd multiplier `2 × high_nibble + 1` to each group's integer dot. Sum groups in int32, then apply the block scales and 1/8 according to the oracle. A four-value dot is bounded by `4 × 43 × 127 = 21,844` for these grid magnitudes and Q8_K codes. Packing those **four-value partials** into signed 16 bits before a paired widening multiply-add can replace slow 32-bit multiplies. Larger partials and scaled results need fresh bounds.
 
+**With AVX-512BW, try unpacking a whole block by table permutes.** Magnitudes take only three values (8, 25, 43), so a grid entry fits 16 bits as eight two-bit codes and all 256 entries fit eight registers.
+
+- Four `vpermi2w` lookups, blended on index bits 6 and 7, expand the 32 indices of a block together. Shifts by 0, 2, 4 and 6 bits split the result into four registers of codes, and a byte shuffle turns codes into magnitudes.
+- Repack each row so that every 128-bit lane holds eight indices followed by their eight sign bytes with parity already expanded. This takes 420 bytes per row instead of 396. Reorder each position's activation codes once to match. Apply signs with bit-test masks.
+- On one Cascade Lake host without VBMI this beat loading grid entries one by one by 15–24% for one to three positions, with weights streaming from memory. Results stayed bit-identical to ggml. Compare both on the target.
+
 ## Q8_K activations and Q2_K expert down
 
 For Q8_K find the first signed extremum of maximum magnitude in 256 entries. For a nonzero block the reference uses `s = −127 / extremum`, rounded codes from `x × s` and FP32 scale `dx = 1/s`. Check the exact rounding operation including any fused bias. Zero the scale, codes and sums for zero blocks. Store signed sums per 16 codes. A nonnegative fast path after the clamped activation can omit the signed-extremum search if it reproduces these values.
