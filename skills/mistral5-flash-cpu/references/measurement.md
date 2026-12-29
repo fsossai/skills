@@ -52,6 +52,21 @@ With 180 GB/s matched reads, 18.37 GB takes about 102 ms, or 9.8 greedy tokens/s
 
 Use memory-controller counters when available. Check idle and streaming controls, event units, multiplexing, counter scope and traffic per node. Cache refills include transfers from other caches. Label them explicitly. If counters are unavailable, use matched reads and, on a dedicated host, a temporary competing sequential reader on spare cores. Displacement of comparable bandwidth and recovery after removal support a bandwidth diagnosis.
 
+## Guess where to start from earlier gains
+
+**These figures may not reflect the target machine.** They come from two hosts, a 128-core single-domain Arm server and a dual-socket x86 server, mostly from single runs on a few prompts. Each gain was measured on top of earlier changes, and some fixed problems your engine may not have. Use them only to guess which experiments to run first. Re-measure every item on the target before relying on it. All entries are exact (lossless). For changes that lost speed, see [Failed experiments and diagnostics](traps.md).
+
+| Change | Observed effect | When it applies and what to check |
+|---|---|---|
+| MTP chain speculation | 1.4–2.2× on chat, up to ~3× on code, lists, counting | Always. Tune the confidence cutoff: 0.2 versus 0.6 alone moved one chat from 8.6 to 12.0 tok/s |
+| Tree verification with better draft retrieval | About +14% over a tuned chain on chats; one prompt slightly slower | After the chain is tuned |
+| Copying repeats, extrapolating record fields | About 1.6–2× on repetitive text | Repetitive workloads only. Report separately |
+| One quantizing worker per short activation | +43% greedy | Several memory domains. Check for a small projection far below its byte rate |
+| Skip columns of exactly-zero FFN-down inputs | About 2.2 of 18.4 GB read per greedy step | Check fetched versus used lines first |
+| Overlap IQ2 expert up with Q8 projections in two queues | +4–5.5% greedy | IQ2 is compute-bound on the target |
+| Cache-line-isolated barriers and queues, 256-bit kernels, fused glue | About +5% combined | Multi-socket. Check the 512-bit clock under all-core load |
+| Place hot dense weights first in each domain | About +1.5% | Several memory domains |
+
 ## Compare complete runs
 
 - Keep weights resident, reset sequence state and use the same IDs, stopping policy, context and output budget. Warm the selected paths. Interleave repeated paired runs on the same host, one variant at a time. Report median and spread or paired intervals, sample size, and any contention. Disable dumps, counters and profiling for final timings. Profiling barriers can serialize work that normally overlaps.
