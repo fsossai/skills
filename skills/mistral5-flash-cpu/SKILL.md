@@ -9,7 +9,7 @@ Optimize **committed tokens per wall-clock second for one sequence**. Use CPU ex
 
 ## Resolve the inputs first
 
-1. Use the user's GGUF path. Otherwise search locally for `NemoChonk-Flash-422B-A24B-Preview-Q8_0-IQ2_XXS-Q2_K.gguf`. Check the workspace, model directories and accessible local storage mounts, including hidden or ignored files. For example, set `name` to that basename and run `find "$PWD" "$HOME" -name "$name" -print`, then check other local roots. Follow relevant model symlinks. **If no path is supplied or found locally, ask the user for the GGUF path and stop.** Never download substitute weights or bake a machine path into the engine.
+1. Use the GGUF file or path the user provides. Otherwise, look for matching `*.gguf` files only in the current repository, including ignored files. Never search outside the repository for user-provided inputs, even through symlinks. **If the GGUF is missing, inaccessible, or ambiguous, ask the user to provide the file or its path and stop.** Never download substitute weights or bake a machine path into the engine.
 2. Inspect metadata before touching the payload. Verify all referenced byte ranges are present before mapping weights. If a known copy is still in progress, use its header for planning and wait for completion before inference.
 3. Use [llama.cpp](https://github.com/ggml-org/llama.cpp/tree/b13465) **b13465 or newer** as the independent correctness oracle. Use [Mistral's reference at 16916ca](https://github.com/mistral/Mistral5-NemoChonk-Preview/tree/16916ca) for model semantics when needed. Reuse suitable checkouts or fetch them. **If internet access is needed and unavailable, inform the user what cannot be obtained and stop.** Do not substitute self-comparison for the oracle.
 
