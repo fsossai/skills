@@ -21,6 +21,8 @@ Use static contiguous stripes for uniform dense rows. If tails dominate, compare
 
 ## Schedule a trunk layer by dependency
 
+**Expect modest gains from overlap on a CPU alone, and leave it for late.** All parts compete for the same memory. On one quad-socket Xeon, running every part of a layer by itself cost only 7% of decoding speed and 11% of prefill. Get kernels, placement and activation sharing right first.
+
 1. Fuse the preceding wide write with the next mixer and shortcut reads where possible. Reuse the residual cache lines. Finish the norm reduction in the prescribed order before quantizing. Avoid moving an RMS factor into a quantized scale without proving identical rounding.
 2. Prepare the FP32 router and Q8_0 latent projection early. While other workers stream Q/K/V, gate, decay and beta projections, publish the selected expert groups once routing and latent inputs are ready. Another simple schedule finishes routing first, then launches two queues together. Compare both.
 3. Overlap compute-heavy IQ2_XXS up with bandwidth-heavy mixer projections. Start different workers at opposite queues, then let each help drain the other. Try roughly 40–60% initially on experts and vary separately for GDP and MQA. Fuse 256 expert-up outputs in a local 1 KiB FP32 tile with activation and Q8_K packing. Prepare down descriptors early but publish runnable work only when its complete inputs are visible.

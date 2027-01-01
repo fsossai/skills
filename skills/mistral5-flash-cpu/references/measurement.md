@@ -44,6 +44,8 @@ With 180 GB/s matched reads, 18.37 GB takes about 102 ms, or 9.8 greedy tokens/s
 
 **Repeat the comparison per phase at the verification width.** Once speculation works, take the mean number of target rows per pass. At that width compare each phase with matched reads of its distinct active weights and with its kernel timed alone on weights in memory. Greedy can sit near the ceiling and hide waste in wider passes. On one quad-socket Xeon greedy was within 10% of matched reads, yet at three positions expert up took 18 ms per core against about 6 ms for the reads and 8 ms for the kernel. Workers were writing outputs to large shared arrays. Keeping them in worker-local tiles, together with a faster kernel, cut the phase to 8 ms and the pass from 69 to 61 ms. Speculative decoding gained about 9% and greedy did not change. Either change alone saved only 2–3 ms, so test such fixes together as well as separately.
 
+**Measure prefill on its own.** A wide chunk reads each shared weight once for many positions, so arithmetic limits it sooner than memory does. In single runs on one quad-socket Xeon, using 11 instead of 22 cores per socket cost 40% of prefill speed, 33% of speculative and 22% of greedy decoding, although 12 cores per socket already read memory at 99% of the full rate. Tune kernels at the chunk width, then sweep the chunk size. Report prompt length and prefill tokens/s next to the decode rates.
+
 | Observation | Next experiment |
 |---|---|
 | Matched reads lag streaming | Check page placement, active channels, tile lengths, queue contention and barrier time |
